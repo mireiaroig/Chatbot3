@@ -67,6 +67,38 @@ export async function sendMessage(conversationId: string, content: string) {
         data: { updatedAt: new Date() },
     });
 
-    return responseText;
+    return { text: responseText, chatId };
 }
+
+export async function deleteConversation(id: string) {
+    const session = await getServerSession(authOptions);
+    if (!session) throw new Error("Unauthorized");
+
+    // Busquem la conversa per verificar propietat
+    const conv = await prisma.conversation.findUnique({
+        where: { id },
+    });
+
+    if (!conv) return;
+
+    // Verifiquem que l'usuari és el propietari (fallback amb email si no hi ha id a session)
+    const dbUser = await prisma.user.findUnique({
+        where: { email: session.user.email! }
+    });
+
+    if (conv.userId !== dbUser?.id) {
+        throw new Error("No tens permís per eliminar aquesta conversa.");
+    }
+
+    // Eliminació manual per evitar problemes si no hi ha Cascade en el provider (SQLite)
+    await prisma.message.deleteMany({
+        where: { conversationId: id },
+    });
+
+    await prisma.conversation.delete({
+        where: { id },
+    });
+}
+
+
 

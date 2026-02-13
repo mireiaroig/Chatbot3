@@ -1,9 +1,10 @@
 "use client";
 
 import { useSession, signOut } from "next-auth/react";
-import { Plus, MessageSquare, LogOut, User as UserIcon } from "lucide-react";
+import { Plus, MessageSquare, LogOut, User as UserIcon, Trash2 } from "lucide-react";
 import { useTheme } from "@/context/ThemeContext";
-import { useRouter } from "next/navigation";
+import { useRouter, usePathname } from "next/navigation";
+import { deleteConversation } from "@/app/actions/chat";
 
 interface Conversation {
     id: string;
@@ -14,10 +15,26 @@ export default function Sidebar({ conversations }: { conversations: Conversation
     const { data: session } = useSession();
     const { theme } = useTheme();
     const router = useRouter();
+    const pathname = usePathname();
 
     const handleNewChat = () => {
-        // Logic to create a new conversation and redirect
         router.push("/chat");
+    };
+
+    const handleDelete = async (e: React.MouseEvent, id: string) => {
+        e.stopPropagation();
+        if (!confirm("Estàs segur que vols eliminar aquesta conversa?")) return;
+
+        try {
+            await deleteConversation(id);
+            if (pathname === `/chat/${id}`) {
+                router.push("/chat");
+            }
+            router.refresh();
+        } catch (error) {
+            console.error(error);
+            alert("No s'ha pogut eliminar la conversa.");
+        }
     };
 
     return (
@@ -34,16 +51,25 @@ export default function Sidebar({ conversations }: { conversations: Conversation
 
             <nav className="flex-1 overflow-y-auto px-2 space-y-1">
                 {conversations.map((conv) => (
-                    <button
+                    <div
                         key={conv.id}
+                        className="group flex items-center justify-between px-3 py-2.5 rounded-lg hover:bg-slate-50 transition-all cursor-pointer"
                         onClick={() => router.push(`/chat/${conv.id}`)}
-                        className="w-full flex items-center gap-3 px-3 py-2.5 text-sm text-slate-600 rounded-lg hover:bg-slate-50 transition-all group"
                     >
-                        <MessageSquare size={16} className="text-slate-400 group-hover:text-slate-600" />
-                        <span className="truncate">{conv.title}</span>
-                    </button>
+                        <div className="flex items-center gap-3 overflow-hidden">
+                            <MessageSquare size={16} className="text-slate-400 group-hover:text-slate-600 flex-shrink-0" />
+                            <span className="truncate text-sm text-slate-600 group-hover:text-slate-900">{conv.title}</span>
+                        </div>
+                        <button
+                            onClick={(e) => handleDelete(e, conv.id)}
+                            className="opacity-0 group-hover:opacity-100 p-1.5 text-slate-400 hover:text-red-500 transition-all rounded-md hover:bg-red-50"
+                        >
+                            <Trash2 size={14} />
+                        </button>
+                    </div>
                 ))}
             </nav>
+
 
             <div className="p-4 border-t border-slate-100 flex flex-col gap-2">
                 <div className="flex items-center gap-3 px-2 py-2">

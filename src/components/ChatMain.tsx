@@ -2,6 +2,7 @@
 
 import { useState, useRef, useEffect } from "react";
 import { Send, Bot, User } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { sendMessage } from "@/app/actions/chat";
 
 interface Message {
@@ -14,6 +15,7 @@ export default function ChatMain({ initialMessages = [], conversationId }: { ini
     const [input, setInput] = useState("");
     const [loading, setLoading] = useState(false);
     const messagesEndRef = useRef<HTMLDivElement>(null);
+    const router = useRouter();
 
     const scrollToBottom = () => {
         messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -33,8 +35,13 @@ export default function ChatMain({ initialMessages = [], conversationId }: { ini
         setLoading(true);
 
         try {
-            const response = await sendMessage(conversationId || "new", input);
-            setMessages((prev) => [...prev, { role: "assistant", content: response }]);
+            const result = await sendMessage(conversationId || "new", input);
+            setMessages((prev) => [...prev, { role: "assistant", content: result.text }]);
+
+            // Si era un xat nou, redirigim a la URL del xat persistent
+            if (!conversationId && result.chatId) {
+                router.push(`/chat/${result.chatId}`);
+            }
         } catch (error) {
             console.error(error);
             setMessages((prev) => [...prev, { role: "assistant", content: "S'ha produït un error al processar la teva sol·licitud." }]);
@@ -42,6 +49,7 @@ export default function ChatMain({ initialMessages = [], conversationId }: { ini
             setLoading(false);
         }
     };
+
 
     return (
         <div className="flex-1 flex flex-col h-screen bg-white">
